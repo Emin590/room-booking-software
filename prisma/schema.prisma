@@ -1,0 +1,121 @@
+// This is your Prisma schema file,
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  email     String   @unique
+  password  String
+  name      String?
+  avatar    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations - A user can OWN rooms and BOOK rooms
+  ownedListings Listing[]  @relation("ListingOwner")  // Rooms this user OWNS
+  bookings      Booking[]                             // Rooms this user has BOOKED
+  reviews       Review[]                              // Reviews this user has written
+
+  @@map("users")
+}
+
+model Listing {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  price       Float
+  image       String
+  guests      Int
+  bedrooms    Int
+  bathrooms   Int
+  area        String
+  rating      Float?
+  reviewCount Int      @default(0)
+  location    String
+  isAvailable Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  owner     User     @relation("ListingOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId   String
+  bookings  Booking[]
+  reviews   Review[]
+  amenities ListingAmenity[]
+
+  @@map("listings")
+}
+
+model Amenity {
+  id   String @id @default(cuid())
+  name String @unique
+
+  // Relations
+  listings ListingAmenity[]
+
+  @@map("amenities")
+}
+
+model ListingAmenity {
+  id       String @id @default(cuid())
+  listing  Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  listingId String
+  amenity  Amenity @relation(fields: [amenityId], references: [id], onDelete: Cascade)
+  amenityId String
+
+  @@unique([listingId, amenityId])
+  @@map("listing_amenities")
+}
+
+model Booking {
+  id          String   @id @default(cuid())
+  checkIn     DateTime
+  checkOut    DateTime
+  totalPrice  Float
+  guests      Int
+  status      BookingStatus @default(PENDING)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  guest     User    @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  guestId   String
+  listing   Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  listingId String
+  review    Review?
+
+  @@map("bookings")
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  rating    Int      // 1-5 stars
+  comment   String?
+  createdAt DateTime @default(now())
+
+  // Relations
+  author    User    @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  authorId  String
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  bookingId String  @unique
+  listing   Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  listingId String
+
+  @@map("reviews")
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
